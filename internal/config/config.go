@@ -11,6 +11,14 @@ type AppConfig struct {
 	Port int    `yaml:"port"`
 }
 
+type RepoConfig struct {
+	Host     string `yaml:"host"`
+	Name     string `yaml:"name"`
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+	Port     int    `yaml:"port"`
+}
+
 type KafkaConfig struct {
 	Brokers    []string `yaml:"brokers"`
 	OrderTopic string   `yaml:"order_topic"`
@@ -18,6 +26,7 @@ type KafkaConfig struct {
 
 type Config struct {
 	App   AppConfig   `yaml:"app"`
+	Repo  RepoConfig  `yaml:"repo"`
 	Kafka KafkaConfig `yaml:"kafka"`
 }
 

@@ -12,13 +12,16 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/dig"
 
 	"github.com/Racuwcka/service-courier/internal/config"
 	"github.com/Racuwcka/service-courier/internal/http-server/handlers/courier/add"
-	"github.com/Racuwcka/service-courier/internal/http-server/handlers/courier/provider"
 	"github.com/Racuwcka/service-courier/internal/http-server/handlers/courier/router"
+	courierservice "github.com/Racuwcka/service-courier/internal/http-server/usecase/courier"
 	"github.com/Racuwcka/service-courier/internal/kafka"
+	"github.com/Racuwcka/service-courier/internal/repository/courier"
+	"github.com/Racuwcka/service-courier/pkg/client/postgresclient"
 )
 
 func NewApp() {
@@ -26,13 +29,15 @@ func NewApp() {
 
 	_ = c.Provide(provideConfig)
 	// todo: logger
+
+	_ = c.Provide(providePool)
+	_ = c.Provide(provideRepo, dig.As(new(courierservice.Provider)))
+	_ = c.Provide(courierservice.New, dig.As(new(kafka.Service)))
 	_ = c.Provide(provideConsumer)
-	// todo: как-то переделать
-	_ = c.Provide(func() add.Provider {
-		return provider.NewCourierProvider()
-	})
+
+	_ = c.Provide(provideRepo, dig.As(new(add.Provider)))
 	_ = c.Provide(add.New)
-	_ = c.Provide(router.New)
+	_ = c.Provide(provideHandlerRoute)
 	_ = c.Provide(provideRouter)
 
 	err := c.Invoke(func(r *chi.Mux, cfg *config.Config, h *router.CourierHandlers, consumer *kafka.Consumer) error {
@@ -82,17 +87,22 @@ func provideConfig() *config.Config {
 	return config.MustLoad()
 }
 
+func provideHandlerRoute(add *add.Handler) *router.CourierHandlers {
+	return router.New(add)
+}
+
 func provideRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	return r
 }
 
-func provideConsumer(cfg *config.Config) *kafka.Consumer {
+func provideConsumer(cfg *config.Config, service kafka.Service) *kafka.Consumer {
 	c, err := kafka.NewConsumer(
 		cfg.Kafka.Brokers,
 		cfg.Kafka.OrderTopic,
 		"courier-service-group",
+		service,
 	)
 
 	if err == nil {
@@ -102,4 +112,13 @@ func provideConsumer(cfg *config.Config) *kafka.Consumer {
 	log.Printf("failed to init sarama producer, fallback to noop: %v", err)
 
 	return &kafka.Consumer{}
+}
+
+func providePool(cfg *config.Config) *pgxpool.Pool {
+	return postgresclient.New(cfg)
+
+}
+
+func provideRepo(p *pgxpool.Pool) *courier.Repo {
+	return courier.New(p)
 }

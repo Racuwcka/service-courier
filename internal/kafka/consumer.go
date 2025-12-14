@@ -2,6 +2,7 @@ package kafka
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 
 	"github.com/IBM/sarama"
@@ -13,7 +14,7 @@ type Consumer struct {
 	handler *Handler
 }
 
-func NewConsumer(brokers []string, topic, groupID string) (*Consumer, error) {
+func NewConsumer(brokers []string, topic, groupID string, s Service) (*Consumer, error) {
 	cfg := sarama.NewConfig()
 	cfg.Consumer.Return.Errors = true
 
@@ -23,9 +24,11 @@ func NewConsumer(brokers []string, topic, groupID string) (*Consumer, error) {
 	}
 
 	return &Consumer{
-		group:   group,
-		topic:   topic,
-		handler: &Handler{},
+		group: group,
+		topic: topic,
+		handler: &Handler{
+			service: s,
+		},
 	}, nil
 }
 
@@ -58,7 +61,14 @@ func (c *Consumer) Close() error {
 // HANDLER
 // =======================
 
-type Handler struct{}
+type Service interface {
+	SyncOrder(ctx context.Context, orderId string) error
+	UpdateStatus(ctx context.Context, orderId string, status string) error
+}
+
+type Handler struct {
+	service Service
+}
 
 func (h *Handler) Setup(sarama.ConsumerGroupSession) error   { return nil }
 func (h *Handler) Cleanup(sarama.ConsumerGroupSession) error { return nil }
@@ -70,7 +80,27 @@ func (h *Handler) ConsumeClaim(session sarama.ConsumerGroupSession, claim sarama
 			msg.Topic, msg.Partition, msg.Offset, string(msg.Value),
 		)
 
-		// здесь логика обработки (usecase, service call etc)
+		var event OrderStatusChanged
+		if err := json.Unmarshal(msg.Value, &event); err != nil {
+			log.Printf("failed to decode kafka message: %v", err)
+			continue
+		}
+
+		log.Printf("unmarshaled data: %s", event)
+
+		if event.Status == "created" {
+			log.Printf("creating order, id: %s", event.OrderId)
+			if err := h.service.SyncOrder(context.Background(), event.OrderId); err != nil {
+				log.Printf("failed sync order, data: %s, error: %v", event, err)
+				return err
+			}
+		} else {
+			log.Printf("change status order, id: %s, status: %s", event.OrderId, event.Status)
+			if err := h.service.UpdateStatus(context.Background(), event.OrderId, event.Status); err != nil {
+				log.Printf("failed update status order, data: %s, error: %v", event, err)
+				return err
+			}
+		}
 
 		session.MarkMessage(msg, "")
 	}

@@ -2,11 +2,11 @@ package transport
 
 import "github.com/Racuwcka/service-courier/internal/lib/api/response"
 
-type AddRequest struct {
+type StoreRequest struct {
 	Name string `validate:"required" json:"name"`
 }
 
-type AddResponse struct {
+type StoreResponse struct {
 	response.Response
-	CourierId uint32 `json:"courier_id"`
+	CourierId string `json:"courier_id"`
 }

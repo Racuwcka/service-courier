@@ -2,6 +2,7 @@ package add
 
 import (
 	"context"
+	"log"
 	"net/http"
 
 	"github.com/go-chi/render"
@@ -12,7 +13,7 @@ import (
 )
 
 type Provider interface {
-	Create(ctx context.Context, name string) (uint32, error)
+	Create(ctx context.Context, name string) (string, error)
 }
 
 type Handler struct {
@@ -27,7 +28,7 @@ func New(p Provider) *Handler {
 
 func (h *Handler) Create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		req := transport.AddRequest{}
+		req := transport.StoreRequest{}
 		if err := render.DecodeJSON(r.Body, &req); err != nil {
 			render.Status(r, http.StatusBadRequest)
 			render.JSON(w, r, response.Error("failed to decode request"))
@@ -42,6 +43,7 @@ func (h *Handler) Create() http.HandlerFunc {
 
 		courierId, err := h.provider.Create(context.Background(), req.Name)
 		if err != nil {
+			log.Println(err)
 			render.Status(r, http.StatusInternalServerError)
 			render.JSON(w, r, response.Error("create courier failed"))
 			return
@@ -51,8 +53,8 @@ func (h *Handler) Create() http.HandlerFunc {
 	}
 }
 
-func responseOK(w http.ResponseWriter, r *http.Request, courierId uint32) {
-	render.JSON(w, r, transport.AddResponse{
+func responseOK(w http.ResponseWriter, r *http.Request, courierId string) {
+	render.JSON(w, r, transport.StoreResponse{
 		Response:  response.OK(),
 		CourierId: courierId,
 	})
