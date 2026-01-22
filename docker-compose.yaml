@@ -25,6 +25,16 @@ services:
     networks:
       - kafka-net
 
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: ["/worker"]
+    environment:
+      - ORDER_SERVICE_URL=http://order-service:8080  # Имя сервиса Заказов из docker-compose
+    networks:
+      - kafka-net
+
   migrate:
     image: migrate/migrate
     volumes:

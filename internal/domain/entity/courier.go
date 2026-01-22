@@ -1,6 +1,9 @@
 package entity
 
+import "time"
+
 type Courier struct {
-	Id   uint32
-	Name string
+	ID        string
+	Name      string
+	CreatedAt time.Time
 }
