@@ -1,9 +1,12 @@
 package main
 
 import (
+	"os"
+
 	"github.com/Racuwcka/service-courier/internal/app"
 )
 
 func main() {
-	app.NewApp()
+	code := app.NewApp()
+	os.Exit(code)
 }
